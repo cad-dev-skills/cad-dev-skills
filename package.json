@@ -1,0 +1,53 @@
+{
+  "name": "cad-dev-skills",
+  "version": "0.1.1",
+  "description": "Agent skills that force AI CAD code through unit/tolerance-aware deterministic geometry validation.",
+  "author": "Siddhesh Parab (https://github.com/aiwithsiddhesh)",
+  "license": "MIT",
+  "bin": {
+    "cad-dev-skills": "bin/cad-dev-skills.js"
+  },
+  "files": [
+    "skills",
+    "bin",
+    "docs",
+    "examples",
+    "fixtures",
+    "schemas",
+    "pytest.ini",
+    "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "list": "node bin/cad-dev-skills.js list",
+    "install:dry-run": "node bin/cad-dev-skills.js install --dry-run",
+    "test": "python -B -m pytest",
+    "test:mesh": "python -B -m pytest examples/runnable/python/mesh_validation",
+    "test:brep": "python -B -m pytest examples/runnable/python/brep_topology",
+    "demo:unit-trap": "python examples/runnable/python/unit_trap/unit_trap_demo.py"
+  },
+  "keywords": [
+    "agent-skills",
+    "cad",
+    "geometry",
+    "claude",
+    "codex",
+    "copilot",
+    "cursor",
+    "dfm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cad-dev-skills/cad-dev-skills.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cad-dev-skills/cad-dev-skills/issues"
+  },
+  "homepage": "https://github.com/cad-dev-skills/cad-dev-skills#readme",
+  "engines": {
+    "node": ">=18"
+  }
+}

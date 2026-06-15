@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/cad-dev-skills/validator-result.schema.json",
+  "title": "CAD Validator Result",
+  "description": "Structured output contract for deterministic CAD geometry validators. Schema version 1.0.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "validator_id",
+    "verdict",
+    "units",
+    "params_used",
+    "geometry_metadata",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Schema version. Bump minor for new optional fields; major for breaking changes."
+    },
+    "validator_id": {
+      "type": "string",
+      "description": "Stable identifier for the validator, e.g. 'wall_thickness_ray', 'draft_angle', 'mesh_watertight'."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "fail", "warning", "not_applicable", "error"],
+      "description": "'error' means the validator could not run (precondition failed, exception, etc.) — not a geometry failure."
+    },
+    "error_detail": {
+      "type": "string",
+      "description": "Required when verdict='error'. Describes why the validator could not run (e.g. precondition not met, exception message)."
+    },
+    "preconditions_ok": {
+      "type": "boolean",
+      "description": "True if all preconditions were satisfied before the measurement. False triggers verdict='error'."
+    },
+    "measured_value": {
+      "description": "The deterministic measurement behind the verdict. Number, object, or null when verdict='error' or 'not_applicable'.",
+      "oneOf": [
+        { "type": "number" },
+        { "type": "object" },
+        { "type": "null" }
+      ]
+    },
+    "threshold": {
+      "description": "The criterion used for the verdict. Must share the same units as measured_value.",
+      "oneOf": [
+        { "type": "number" },
+        { "type": "object" },
+        { "type": "null" }
+      ]
+    },
+    "comparison": {
+      "type": "string",
+      "enum": [">=", ">", "<=", "<", "==", "!=", "in_range", "none"],
+      "description": "Operator used: pass iff measured_value <comparison> threshold. 'none' for non-scalar verdicts."
+    },
+    "units": {
+      "type": "string",
+      "description": "Canonical units for measured_value and threshold, e.g. 'mm', 'mm^3', 'deg', 'count', 'mixed'. 'mixed' requires units_by_field."
+    },
+    "units_by_field": {
+      "type": "object",
+      "description": "Per-field unit overrides when units='mixed'. Keys match fields in measured_value or threshold.",
+      "additionalProperties": { "type": "string" }
+    },
+    "coordinate_frame": {
+      "type": "string",
+      "description": "Coordinate frame for all locations and vectors, e.g. 'world', 'part', 'assembly_root'. Required when locations is non-empty."
+    },
+    "input_hash": {
+      "type": "string",
+      "description": "Optional stable hash (SHA-256 hex prefix, ≥8 chars) of the geometry input. Enables result deduplication and golden-file matching."
+    },
+    "locations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/location" },
+      "description": "Geometry locations implicated by the verdict. Required when verdict='fail' or 'warning'."
+    },
+    "params_used": {
+      "type": "object",
+      "description": "All parameters that influenced the verdict (tolerances, directions, densities). No implicit defaults.",
+      "additionalProperties": true
+    },
+    "geometry_metadata": {
+      "type": "object",
+      "description": "Metadata about the input geometry (vertex/face/edge counts, representation type, import source, etc.).",
+      "additionalProperties": true
+    },
+    "limitations": {
+      "type": "string",
+      "description": "Known false-negative and false-positive modes, sampling assumptions, and measurement error sources. Mandatory."
+    },
+    "issues": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/issue" },
+      "description": "Optional list of structured findings. Use when the verdict aggregates multiple distinct defects."
+    }
+  },
+  "if": { "properties": { "verdict": { "const": "error" } }, "required": ["verdict"] },
+  "then": { "required": ["error_detail"] },
+  "$defs": {
+    "location": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["vertex", "edge", "face", "loop", "shell", "solid", "body", "triangle", "point", "region", "feature", "other"],
+          "description": "Geometry entity type."
+        },
+        "id": {
+          "description": "Stable geometry identifier: face index, edge ID, entity tag, or similar. String or integer.",
+          "oneOf": [{ "type": "string" }, { "type": "integer" }]
+        },
+        "point": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Representative 3D point [x, y, z] in coordinate_frame units."
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "required": ["severity", "code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "warning", "info"]
+        },
+        "code": {
+          "type": "string",
+          "description": "Stable, dot-namespaced issue code, e.g. 'mesh.open_shell', 'brep.micro_edge', 'unit.scale_mismatch'."
+        },
+        "message": { "type": "string" },
+        "locations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/location" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: pip install -r examples/runnable/python/mesh_validation/requirements.txt -r examples/runnable/python/brep_topology/requirements.txt
+      - name: Run pytest
+        run: python -B -m pytest -p no:cacheprovider
+
+  node-cli:
+    name: Node CLI smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: List skills
+        run: node bin/cad-dev-skills.js list
+      - name: Install dry-run (all agents)
+        run: node bin/cad-dev-skills.js install --agent all --dry-run
+
+  schema-validation:
+    name: JSON schema lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install ajv-cli
+        run: npm install -g ajv-cli ajv-formats
+      - name: Validate schema is valid JSON Schema draft-2020-12
+        run: ajv compile --spec=draft2020 -s schemas/validator-result.schema.json
+
+  version-consistency:
+    name: Version consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check package.json and CHANGELOG agree
+        run: |
+          PKG_VER=$(node -p "require('./package.json').version")
+          echo "package.json version: $PKG_VER"
+          if ! grep -q "\[$PKG_VER\]" CHANGELOG.md; then
+            echo "ERROR: version $PKG_VER not found in CHANGELOG.md"
+            exit 1
+          fi
+          echo "OK — CHANGELOG.md contains [$PKG_VER]"
+
+  markdown-links:
+    name: Markdown link check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install markdown-link-check
+        run: npm install -g markdown-link-check
+      - name: Check links in docs/ and skills/
+        run: |
+          find docs skills -name "*.md" | xargs -I{} markdown-link-check --quiet {}
+      - name: Check README.md
+        run: markdown-link-check --quiet README.md
+
+  npm-pack-dry-run:
+    name: npm pack dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify package files list is complete
+        run: |
+          npm pack --dry-run 2>&1 | tee /tmp/pack_output.txt
+          # Ensure every skills/ directory appears in the pack manifest
+          SKILL_COUNT=$(node bin/cad-dev-skills.js list | wc -l | tr -d ' ')
+          PACKED_SKILLS=$(grep "skills/" /tmp/pack_output.txt | grep "SKILL.md" | wc -l | tr -d ' ')
+          echo "Skills discovered: $SKILL_COUNT  Skills in pack: $PACKED_SKILLS"
+          if [ "$SKILL_COUNT" != "$PACKED_SKILLS" ]; then
+            echo "ERROR: $SKILL_COUNT skills discovered but only $PACKED_SKILLS SKILL.md files in pack"
+            exit 1
+          fi
+          echo "OK — pack contains all skill SKILL.md files"
+
+  skill-count:
+    name: Skill count consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Count skills and verify README badge matches
+        run: |
+          SKILL_COUNT=$(node bin/cad-dev-skills.js list | wc -l | tr -d ' ')
+          echo "Discovered skills: $SKILL_COUNT"
+          README_COUNT=$(grep -oP '(?<=skills-)\d+(?=-blue)' README.md || true)
+          if [ -z "$README_COUNT" ]; then
+            echo "WARN: could not find skills badge count in README.md — skipping comparison"
+          elif [ "$SKILL_COUNT" != "$README_COUNT" ]; then
+            echo "ERROR: discovered $SKILL_COUNT skills but README badge says $README_COUNT"
+            exit 1
+          else
+            echo "OK — skill count matches README badge ($SKILL_COUNT)"
+          fi
